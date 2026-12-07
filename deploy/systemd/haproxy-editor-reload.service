@@ -1,0 +1,14 @@
+# Validates the HAProxy configuration and reloads haproxy.service.
+# Started by haproxy-editor-reload.path when the trigger file changes.
+[Unit]
+Description=Reload HAProxy after a change made in the HAProxy Editor
+After=haproxy.service
+
+[Service]
+Type=oneshot
+# Same files the stock RHEL haproxy.service loads (CONFIG / CFGDIR).
+Environment=CONFIG=/etc/haproxy/haproxy.cfg CFGDIR=/etc/haproxy/conf.d
+EnvironmentFile=-/etc/sysconfig/haproxy
+# Refuse to reload an invalid configuration (haproxy keeps running the old one).
+ExecStartPre=/usr/sbin/haproxy -c -q -f ${CONFIG} -f ${CFGDIR}
+ExecStart=/usr/bin/systemctl reload-or-restart haproxy.service

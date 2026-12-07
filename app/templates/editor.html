@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ file.name }}{% endblock %}
+{% block body_class %}editor-page{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('main.dashboard') }}">Overview</a> <span aria-hidden="true">›</span> <span>{{ file.name }}</span>
+</nav>
+
+<div class="page-header">
+  <div>
+    <h1>{{ file.name }} <span class="label label-{{ file.kind }}">{{ file.kind }}</span>
+      {% if not file.writable %}<span class="label label-ro">Read-only</span>{% endif %}</h1>
+    <p class="path">{{ file.path }}</p>
+  </div>
+  <div class="toolbar" role="toolbar" aria-label="Editor actions">
+    <span id="dirty" class="status muted" aria-live="polite">No changes</span>
+    {% if file.kind == 'config' %}
+    <label class="sr-only" for="snippet">Insert snippet</label>
+    <select id="snippet" class="select-sm">
+      <option value="">Insert…</option>
+      <optgroup label="Templates" id="snippet-group">
+        {% for s in snippets %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}
+      </optgroup>
+      <option value="__manage__">Manage templates…</option>
+    </select>
+    {% if templates_writable %}
+    <button class="btn btn-secondary" id="btn-save-template" type="button"
+            title="Save the selected lines as a template for the Insert menu">Save as template</button>
+    {% endif %}
+    {% endif %}
+    {% if file.writable %}
+    <label class="btn btn-secondary file-pick" title="Replace the editor contents with a file from your computer">
+      Load from disk… <input type="file" id="upload" class="sr-only">
+    </label>
+    {% endif %}
+    <button class="btn btn-secondary" id="btn-validate" type="button">Validate</button>
+    {% if file.writable %}
+    <button class="btn btn-primary" id="btn-save" type="button" title="Ctrl+S">Save</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if readonly_hint %}
+<div class="alert alert-warning"><span class="alert-icon" aria-hidden="true"></span><div>{{ readonly_hint }}</div></div>
+{% endif %}
+
+<div class="editor-layout {% if file.kind != 'config' %}no-outline{% endif %}">
+  {% if file.kind == 'config' %}
+  <aside class="card outline" aria-labelledby="outline-title">
+    <div class="card-header"><h2 id="outline-title">Sections</h2></div>
+    <ul id="outline" class="outline-list">
+      {% for s in sections %}
+      <li><button type="button" data-line="{{ s.line }}" class="outline-item kind-{{ s.kind }}">
+        <span class="outline-kind">{{ s.kind }}</span> <span class="outline-name">{{ s.name }}</span>
+      </button></li>
+      {% else %}<li class="muted small">No sections yet</li>{% endfor %}
+    </ul>
+  </aside>
+  {% endif %}
+
+  <section class="card editor-card">
+    <div class="editor" id="editor" data-kind="{{ file.kind }}">
+      <div class="gutter" id="gutter" aria-hidden="true"></div>
+      <div class="code-wrap">
+        <pre class="highlight" id="highlight" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"
+                  aria-label="Contents of {{ file.name }}" {{ 'readonly' if not file.writable }}>{{ text }}</textarea>
+      </div>
+    </div>
+    <div class="editor-status"><span id="cursor">Ln 1, Col 1</span><span>UTF-8 · LF</span></div>
+  </section>
+</div>
+
+<section class="card results" id="results" hidden aria-live="polite">
+  <div class="card-header">
+    <h2 id="results-title">Validation</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-tab="messages" aria-selected="true">Messages</button>
+      <button role="tab" class="tab" data-tab="haproxy">haproxy -c</button>
+      <button role="tab" class="tab" data-tab="diff">Changes</button>
+    </div>
+  </div>
+  <div class="tab-panel" data-panel="messages"><ul id="messages" class="messages"></ul>
+    <div id="force-box" class="force-box" hidden>
+      <p><strong>The file was not saved because validation failed.</strong> Fix the errors above, or save anyway if you are sure (for example when the file depends on another file that is not mounted).</p>
+      <button class="btn btn-danger" id="btn-force" type="button">Save anyway</button>
+    </div>
+  </div>
+  <div class="tab-panel" data-panel="haproxy" hidden><pre id="haproxy-output" class="console"></pre></div>
+  <div class="tab-panel" data-panel="diff" hidden><pre id="diff" class="console diff"></pre></div>
+</section>
+
+<dialog id="fields-dialog" class="modal modal-wide" aria-labelledby="fields-title">
+  <form method="dialog" class="form">
+    <h2 id="fields-title">Insert template</h2>
+    <p class="muted small">Fill in the fields. Nothing you type here is saved.</p>
+    <div id="fields-list" class="fields-list"></div>
+    <div class="fields-preview-label" aria-hidden="true">Preview</div>
+    <pre id="fields-preview" class="console fields-preview" aria-label="Preview" aria-live="polite"></pre>
+    <div class="modal-actions">
+      <button class="btn btn-primary" value="ok">Insert</button>
+      <button class="btn btn-link" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="application/json" id="editor-data">{{ {
+  'validateUrl': url_for('main.api_validate', fid=file.id),
+  'saveUrl': url_for('main.api_save', fid=file.id),
+  'hash': digest,
+  'kind': file.kind,
+  'writable': file.writable,
+  'snippets': snippets,
+  'templatesUrl': url_for('main.template_list'),
+  'templateCreateUrl': url_for('main.api_template_create'),
+} | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/editor.js') }}"></script>{% endblock %}

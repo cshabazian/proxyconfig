@@ -1,0 +1,11 @@
+# Watches the trigger file written by the HAProxy Editor container.
+# Install: see README.md ("Host setup").
+[Unit]
+Description=Watch for HAProxy reload requests from the HAProxy Editor
+
+[Path]
+PathChanged=/run/haproxy-editor/reload.trigger
+Unit=haproxy-editor-reload.service
+
+[Install]
+WantedBy=multi-user.target

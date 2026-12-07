@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ template.label or 'New template' }}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('main.template_list') }}">Templates</a> <span aria-hidden="true">›</span>
+  <span>{{ template.label if template.id else 'New template' }}</span>
+</nav>
+
+<div class="page-header">
+  <div>
+    <h1>{{ 'Edit template' if template.id else 'New template' }}</h1>
+    <p class="muted">The text is inserted below the cursor line. Indent lines that belong inside a section (for example <code>server</code> lines) so they can be inserted into an existing frontend or backend.</p>
+  </div>
+</div>
+
+{% if unwritable_reason %}
+<div class="alert alert-warning"><span class="alert-icon" aria-hidden="true"></span><div>{{ unwritable_reason }}</div></div>
+{% endif %}
+
+<section class="card">
+  <form method="post" action="{{ url_for('main.template_save') }}" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ template.id }}">
+    <label for="label">Name</label>
+    <input id="label" name="label" value="{{ template.label }}" maxlength="80" required
+           placeholder="e.g. Backend for app cluster" {{ 'readonly' if not writable }}>
+    <label for="text">Template</label>
+    <textarea id="text" name="text" class="tpl-text" rows="16" spellcheck="false" autocapitalize="off"
+              autocomplete="off" wrap="off" required {{ 'readonly' if not writable }}>{{ template.text }}</textarea>
+    <p class="muted small">Tab inserts four spaces. Leading blank lines and trailing whitespace are removed when you save.</p>
+    <p class="muted small"><strong>Fields:</strong> write <code>&lt;hostname&gt;</code> to be asked for a value when the
+      template is inserted, or <code>&lt;hostname_default_localhost&gt;</code> to have the value filled in with
+      <code>localhost</code>. A field used more than once is copied from its first entry, and you can still change each
+      copy. Write <code>\&lt;</code> for a literal <code>&lt;</code>.</p>
+    <div class="form-actions">
+      {% if writable %}<button class="btn btn-primary" type="submit">Save template</button>{% endif %}
+      <a class="btn btn-link" href="{{ url_for('main.template_list') }}">{{ 'Cancel' if writable else 'Back' }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/template-edit.js') }}"></script>{% endblock %}

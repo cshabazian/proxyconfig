@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block bare %}
+<main class="login-wrap">
+  <section class="login-card" aria-labelledby="login-title">
+    <div class="login-brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true" class="brand-icon lg"><path d="M3 6h18v4H3zM3 14h18v4H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="8" r="1" fill="currentColor"/><circle cx="6" cy="16" r="1" fill="currentColor"/></svg>
+      <h1 id="login-title">HAProxy Editor</h1>
+      <p class="muted">Sign in to manage the load balancer configuration</p>
+    </div>
+    {% include "_flash.html" %}
+    <form method="post" class="form" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="username">User name</label>
+      <input id="username" name="username" value="{{ username }}" required autofocus autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password">
+      <button class="btn btn-primary btn-block" type="submit">Log in</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

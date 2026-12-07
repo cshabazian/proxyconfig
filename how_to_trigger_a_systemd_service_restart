@@ -1,0 +1,35 @@
+Let the container write a "flag" file to a shared volume, and configure systemd on the RHEL 10 host to watch that file and restart the service. This keeps SELinux enforced and avoids exposing host sockets.
+
+1. Create a shared directory on the host:bash
+mkdir -p /srv/container-triggers
+
+2. Create a systemd service unit on the host (/etc/systemd/system/restart-myapp.service) to perform the actual restart:ini
+[Unit]
+Description=Restart target host service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart <target-service>.service
+
+3. Create a systemd path unit on the host (/etc/systemd/system/restart-myapp.path) to watch for changes:ini
+[Unit]
+Description=Watch for container restart trigger
+
+[Path]
+PathModified=/srv/container-triggers/restart.flag
+Unit=restart-myapp.service
+
+[Install]
+WantedBy=multi-user.target
+Use code with caution.
+
+4. Enable the path watcher on the host:bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now restart-myapp.path
+
+5. Mount the directory into your Podman container (using :Z so Podman applies the proper SELinux label):bash
+podman run -d -v /srv/container-triggers:/triggers:Z <your-image>
+Use code with caution.
+
+6. Trigger the restart from inside the container:bash
+touch /triggers/restart.flag

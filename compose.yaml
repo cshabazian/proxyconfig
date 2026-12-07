@@ -1,0 +1,42 @@
+# podman-compose up -d   |   docker compose up -d
+# Copy .env.example to .env first and fill in ADMIN_PASSWORD_HASH and SECRET_KEY.
+services:
+  haproxy-editor:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: localhost/haproxy-editor:0.2.0
+    container_name: haproxy-editor
+    restart: unless-stopped
+    ports:
+      # Listens on all interfaces by default. Set EDITOR_BIND=127.0.0.1 in .env
+      # to keep it local (e.g. behind a TLS reverse proxy on the same host).
+      - "${EDITOR_BIND:-0.0.0.0}:${EDITOR_PORT:-8080}:8080"
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set ADMIN_PASSWORD_HASH in .env}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      HAPROXY_CONFIG_FILES: /etc/haproxy/haproxy.cfg
+      HAPROXY_CONFIG_DIRS: /etc/haproxy/conf.d,/etc/haproxy/certs
+      HAPROXY_TRIGGER_FILE: /run/haproxy-editor/reload.trigger
+      SESSION_TIMEOUT_MINUTES: "60"
+      # Set to "true" when the editor is served over HTTPS
+      COOKIE_SECURE: "false"
+    volumes:
+      # No :Z relabelling - that would make the files unreadable for haproxy
+      # under SELinux. SELinux separation is disabled for this container instead.
+      - ${HAPROXY_HOST_DIR:-/etc/haproxy}:/etc/haproxy
+      - ${TRIGGER_HOST_DIR:-/run/haproxy-editor}:/run/haproxy-editor
+      # Templates for the editor's Insert menu (survives container rebuilds)
+      - haproxy-editor-data:/var/lib/haproxy-editor
+    security_opt:
+      - label=disable
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+
+volumes:
+  haproxy-editor-data:

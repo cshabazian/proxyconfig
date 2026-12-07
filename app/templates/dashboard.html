@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% macro kind_label(kind) -%}
+  {{ {'config': 'Configuration', 'cert': 'Certificate', 'map': 'Map / ACL list', 'other': 'Other'}[kind] }}
+{%- endmacro %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>HAProxy configuration</h1>
+    <p class="muted">Select a file to edit. When you are done, apply the changes by reloading HAProxy.</p>
+  </div>
+</div>
+
+<div class="grid">
+  <section class="card span-2" aria-labelledby="files-title">
+    <div class="card-header">
+      <h2 id="files-title">Files</h2>
+      <span class="badge">{{ files|length }}</span>
+    </div>
+    {% if files %}
+    <table class="table">
+      <thead><tr><th>Name</th><th>Type</th><th>Contents</th><th>Size</th><th>Modified (UTC)</th><th class="sr-only">Actions</th></tr></thead>
+      <tbody>
+      {% for f in files %}
+        <tr>
+          <td>
+            <a class="file-link" href="{{ url_for('main.edit', fid=f.id) }}">{{ f.name }}</a>
+            <div class="path">{{ f.path }}</div>
+          </td>
+          <td><span class="label label-{{ f.kind }}">{{ kind_label(f.kind) }}</span></td>
+          <td class="summary">
+            {% set c = summaries.get(f.id, {}) %}
+            {% if c %}
+              {% for k in ['frontend', 'backend', 'listen'] if c.get(k) %}
+                <span class="pill">{{ c[k] }} {{ k }}{{ 's' if c[k] != 1 }}</span>
+              {% endfor %}
+            {% elif not f.exists %}<span class="muted">Not created yet</span>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td class="num">{{ '%.1f KB'|format(f.size / 1024) if f.exists else '—' }}</td>
+          <td class="nowrap">{{ f.mtime.strftime('%Y-%m-%d %H:%M') if f.mtime else '—' }}</td>
+          <td class="actions">
+            {% if not f.writable %}<span class="label label-ro" title="The container cannot write to this file">Read-only</span>{% endif %}
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('main.edit', fid=f.id) }}">{{ 'Edit' if f.writable else 'View' }}</a>
+            {% if f.deletable %}
+            <form method="post" action="{{ url_for('main.delete_file', fid=f.id) }}" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-danger btn-sm" type="submit" aria-label="Delete {{ f.name }}"
+                      data-confirm="Delete {{ f.path }}? This cannot be undone. Reload HAProxy afterwards to apply the change."
+                      data-confirm-ok="Delete" data-confirm-danger="1" data-busy="Deleting…">Delete</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="empty-state">
+        <h3>No files configured</h3>
+        <p>Set <code>HAPROXY_CONFIG_FILES</code> and/or <code>HAPROXY_CONFIG_DIRS</code> on the container and mount the files into it.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="reload-title">
+    <div class="card-header"><h2 id="reload-title">Apply changes</h2></div>
+    <dl class="kv">
+      <dt>Last reload request</dt>
+      <dd>{{ trigger.last.strftime('%Y-%m-%d %H:%M:%S UTC') if trigger.last else 'Never' }}</dd>
+      <dt>Trigger file</dt>
+      <dd><code>{{ trigger.path }}</code></dd>
+      <dt>Validation</dt>
+      <dd>
+        {% if haproxy_bin %}<span class="status ok">haproxy -c available</span>
+        {% else %}<span class="status warn">Built-in checks only</span>{% endif %}
+      </dd>
+    </dl>
+    {% if not trigger.writable %}
+      <div class="alert alert-warning"><span class="alert-icon" aria-hidden="true"></span>
+        <div>The trigger file is not writable by the editor (UID {{ editor_uid }} in the container).
+          Mount the host directory at <code>{{ trigger.path.rsplit('/', 1)[0] }}</code> and grant access by running
+          <code>deploy/install-host-units.sh</code> on the host (see “Host setup” in the README).</div></div>
+    {% endif %}
+    <p class="muted small">Reloading touches the trigger file. A systemd path unit on the host notices it, validates the configuration with <code>haproxy -c</code> and reloads <code>haproxy.service</code>.</p>
+    <form method="post" action="{{ url_for('main.reload') }}" id="reload-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-primary btn-block" type="submit" data-confirm="Reload HAProxy with the saved configuration now?"
+              data-confirm-ok="Reload" data-busy="Requesting reload…" {{ 'disabled' if not trigger.writable }}>
+        Reload HAProxy
+      </button>
+    </form>
+  </section>
+
+  {% if dirs %}
+  <section class="card" aria-labelledby="new-title">
+    <div class="card-header"><h2 id="new-title">New file</h2></div>
+    {% set blocked = dirs | rejectattr('writable') | map(attribute='path') | list %}
+    {% if blocked %}
+      <div class="alert alert-warning"><span class="alert-icon" aria-hidden="true"></span>
+        <div>The editor (UID {{ editor_uid }} in the container) cannot create files in
+          {% for p in blocked %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %}.
+          Run <code>deploy/install-host-units.sh</code> on the host to grant access.</div></div>
+    {% endif %}
+    <form method="post" action="{{ url_for('main.new_file') }}" class="form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="directory">Directory</label>
+      <select id="directory" name="directory">
+        {% for d in dirs %}<option value="{{ d.path }}" {{ 'disabled' if not d.writable }}>{{ d.path }}{% if not d.exists %} (missing){% elif not d.writable %} (read-only){% endif %}</option>{% endfor %}
+      </select>
+      <label for="name">File name</label>
+      <input id="name" name="name" placeholder="e.g. 20-api.cfg or www.example.com.pem" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]*">
+      <p class="muted small">Use <code>.cfg</code> for configuration and <code>.pem</code> for certificates.</p>
+      <button class="btn btn-secondary" type="submit" {{ 'disabled' if not (dirs | selectattr('writable') | list) }}>Create</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+
+{% include "_confirm.html" %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}

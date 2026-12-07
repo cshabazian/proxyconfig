@@ -1,0 +1,13 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="alerts" role="status">
+  {% for cat, msg in messages %}
+    {% if cat == 'danger-detail' %}
+      <pre class="alert-detail">{{ msg }}</pre>
+    {% else %}
+      <div class="alert alert-{{ cat }}"><span class="alert-icon" aria-hidden="true"></span>{{ msg }}</div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+{% endwith %}

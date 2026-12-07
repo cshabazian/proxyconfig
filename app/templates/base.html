@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HAProxy Configuration{% endblock %} · HAProxy Editor</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% if current_user %}
+<header class="masthead">
+  <a class="brand" href="{{ url_for('main.dashboard') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true" class="brand-icon"><path d="M3 6h18v4H3zM3 14h18v4H3z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="8" r="1" fill="currentColor"/><circle cx="6" cy="16" r="1" fill="currentColor"/></svg>
+    <span>HAProxy <strong>Editor</strong></span>
+  </a>
+  <div class="masthead-right">
+    <span class="user-chip" title="Signed in">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/></svg>
+      {{ current_user }}
+    </span>
+    <form method="post" action="{{ url_for('main.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-plain-inverse" type="submit">Log out</button>
+    </form>
+  </div>
+</header>
+<div class="layout">
+  <nav class="sidebar" aria-label="Main">
+    <a class="nav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}">Overview</a>
+    <a class="nav-item {% if request.endpoint and request.endpoint.startswith('main.template') %}active{% endif %}" href="{{ url_for('main.template_list') }}">Templates</a>
+    {% block sidebar %}{% endblock %}
+  </nav>
+  <main class="content" id="main">
+    {% include "_flash.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% else %}
+  {% block bare %}{% endblock %}
+{% endif %}
+<footer class="footer">HAProxy Editor v{{ app_version }}</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

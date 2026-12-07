@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Templates{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Templates</h1>
+    <p class="muted">Templates appear in the editor's <strong>Insert…</strong> menu. Change them to fit your setup, add your own, or delete the ones you don't use.</p>
+  </div>
+  {% if writable %}
+  <div class="toolbar">
+    <a class="btn btn-primary" href="{{ url_for('main.template_edit') }}">New template</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if unwritable_reason %}
+<div class="alert alert-warning"><span class="alert-icon" aria-hidden="true"></span><div>{{ unwritable_reason }}</div></div>
+{% endif %}
+
+<section class="card" aria-labelledby="tpl-title">
+  <div class="card-header">
+    <h2 id="tpl-title">Available templates</h2>
+    <span class="badge">{{ templates|length }}</span>
+  </div>
+  {% if templates %}
+  <table class="table">
+    <thead><tr><th>Name</th><th>Preview</th><th class="sr-only">Actions</th></tr></thead>
+    <tbody>
+    {% for t in templates %}
+      <tr>
+        <td><a class="file-link" href="{{ url_for('main.template_edit', tid=t.id) }}">{{ t.label }}</a></td>
+        <td><pre class="tpl-preview">{{ t.text.splitlines()[:4] | join('\n') }}{% if t.text.splitlines()|length > 4 %}
+    …{% endif %}</pre></td>
+        <td class="actions">
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('main.template_edit', tid=t.id) }}">{{ 'Edit' if writable else 'View' }}</a>
+          {% if writable %}
+          <form method="post" action="{{ url_for('main.template_delete', tid=t.id) }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-danger btn-sm" type="submit" aria-label="Delete {{ t.label }}"
+                    data-confirm="Delete the template '{{ t.label }}'? Files that already use it are not changed."
+                    data-confirm-ok="Delete" data-confirm-danger="1" data-busy="Deleting…">Delete</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">
+    <h3>No templates</h3>
+    <p>Create one with <strong>New template</strong>, or select lines in the editor and choose <strong>Save as template</strong>.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card tpl-footer" aria-labelledby="tpl-store-title">
+  <div class="card-header"><h2 id="tpl-store-title">Storage</h2></div>
+  <p class="muted small">Stored in <code>{{ path }}</code>.
+    {% if customized %}You have changed the templates from the built-in set.{% else %}These are the built-in templates; they are saved to that file on your first change.{% endif %}</p>
+  {% if customized and writable %}
+  <form method="post" action="{{ url_for('main.template_reset') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-secondary" type="submit"
+            data-confirm="Restore the built-in templates? This deletes all of your own templates and undoes your changes to the built-in ones."
+            data-confirm-ok="Restore defaults" data-confirm-danger="1" data-busy="Restoring…">Restore defaults</button>
+  </form>
+  {% endif %}
+</section>
+
+{% include "_confirm.html" %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}
