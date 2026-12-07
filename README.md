@@ -1,6 +1,12 @@
 # HAProxy Editor
 
+# Quickstart:
+```
+curl -fsSL https://raw.githubusercontent.com/cshabazian/proxyconfig/main/deploy/setup-host.sh | sudo bash
+```
+This will configure your system as needed, explaining what it is doing and prompting for confirmation before executing, and when complete will ensure your environment is properly configured and the container is deployed with a quadlet for automatically starting.
 
+# Description
 Version 0.2.0. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 A small, browser-based editor for HAProxy configuration files. It runs in a
