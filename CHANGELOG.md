@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `deploy/setup-host.sh` sets up a host to run the prebuilt image in one
+  step, and works when piped from `curl` into `sudo bash`. It installs missing
+  packages, grants file access, creates the reload trigger and units, pulls the
+  image, stores the admin login as a hash, and runs the editor as a Podman
+  Quadlet service that starts at boot. Each step explains itself and asks
+  first. Re-running it only changes what is missing or different. Supports
+  `--dry-run`, `--yes` and rootless Podman (`--rootless USER`).
 - Templates for the editor's **Insert…** menu can be managed. A new
   **Templates** page lists them. You can add your own, edit or delete any
   template, including the built-in ones, and restore the built-in set. In the

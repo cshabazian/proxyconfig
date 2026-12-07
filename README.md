@@ -87,6 +87,50 @@ podman build --build-arg BUILDER_IMAGE=docker.io/library/python:3.12-slim --buil
 The runtime image has no shell and no pip. It runs as UID 1001 with a
 read-only root filesystem.
 
+## Quick install (prebuilt image)
+
+To set up a HAProxy host without cloning or building anything, run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/cshabazian/proxyconfig/main/deploy/setup-host.sh | sudo bash
+```
+
+[`deploy/setup-host.sh`](deploy/setup-host.sh) explains each step and asks
+before it changes anything. It:
+
+1. installs `podman`, `acl` and `haproxy` if they are missing
+2. works out the host UID of the container's user (rootful by default, or `--rootless USER`)
+3. grants that UID access to the HAProxy files with POSIX ACLs
+4. creates the reload trigger directory and the `haproxy-editor-reload` units
+5. pulls the image (`docker.io/cshabazian/proxyconfig:latest`, change it with `--image`)
+6. asks for the admin password and stores only its hash, in
+   `/etc/haproxy-editor/haproxy-editor.env` (mode 0600)
+7. installs the editor as a Podman Quadlet service, `haproxy-editor.service`,
+   which starts at boot
+8. opens the port in firewalld and checks that the editor answers
+
+Running it again is safe. Steps that are already done are reported and
+skipped, so you can also re-run it to change a setting, update the image or
+reset the password. Pass options after `bash -s --`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/cshabazian/proxyconfig/main/deploy/setup-host.sh | sudo bash -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/cshabazian/proxyconfig/main/deploy/setup-host.sh | sudo bash -s -- --bind 127.0.0.1 --port 9090
+```
+
+Run it with `--help` to see every option. `--yes` runs it unattended; without
+`--password-file`, it then generates an admin password and prints it once.
+
+If you'd rather read the script before running it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/cshabazian/proxyconfig/main/deploy/setup-host.sh
+less setup-host.sh
+sudo bash setup-host.sh
+```
+
+The sections below describe the manual setup for a self-built image.
+
 ## Host setup (once, as root on the HAProxy host)
 
 The editor runs as **UID 1001 inside the container**. That user needs write
