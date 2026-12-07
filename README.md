@@ -1,5 +1,6 @@
 # HAProxy Editor
 
+
 Version 0.2.0. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 A small, browser-based editor for HAProxy configuration files. It runs in a
